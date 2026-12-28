@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spot the Fake</title>
+<meta name="claude:search" content="An instructor presenter game for a cybersecurity class. A menu of rounds (scam parcel SMS, a genuine bank transaction alert, a phishing email, a fake bank login page, a genuine payment OTP, and a UPI collect-request scam). Each round shows the item, the room votes Real or Fake, the game marks the answer with confetti when correct, then reveals the warning signs. Two of the six are genuinely real, and all are deliberately confusing. Also called a phishing awareness quiz or real-or-fake game.">
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#161b26; --line:#2b3242; --text:#f1f4fb; --muted:#aab3c6;
+    --accent:#fb5570; --ok:#3ee0a0; --blue:#7cb0ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;min-height:100vh;font-size:17px}
+  .app{max-width:900px;margin:0 auto;padding:26px 18px;min-height:100vh;display:flex;flex-direction:column}
+  .hidden{display:none!important}
+  button{font:inherit;cursor:pointer}
+  .ghost{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:10px}
+  .ghost:hover{border-color:var(--blue)}
+  .pill{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+  #menu .kicker{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+  #menu h1{font-size:34px;margin:8px 0 6px}
+  #menu p.sub{color:var(--muted);margin-bottom:24px;font-size:17px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:left;transition:border-color .15s}
+  .card:hover{border-color:var(--blue)}
+  .card .n{font-size:13px;color:var(--muted)}
+  .card .t{font-size:19px;font-weight:700;margin:5px 0}
+  .card .d{font-size:14px;color:var(--muted)}
+  .legend{margin-top:24px;color:var(--muted);font-size:14px}
+  .legend b{color:var(--text)}
+
+  .rtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+  .rtop .title{font-size:23px;font-weight:700}
+  .rtop .nav{display:flex;gap:8px}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:6px 0 20px}
+  .prompt{text-align:center}
+  .prompt h3{font-size:24px;margin-bottom:14px}
+  .votes{display:flex;gap:14px;justify-content:center}
+  .vote{padding:15px 40px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--text);font-size:19px;font-weight:800;transition:transform .1s}
+  .vote:hover{transform:translateY(-2px)}
+  .vote.real{border-color:var(--ok)}
+  .vote.fake{border-color:var(--accent)}
+  .vote.picked{box-shadow:0 0 0 3px rgba(124,176,255,.4)}
+  .vote:disabled{opacity:.55;cursor:default;transform:none}
+
+  .result{text-align:center;font-size:21px;font-weight:800;margin-top:16px}
+  .result.right{color:var(--ok)}
+  .result.wrong{color:var(--accent)}
+
+  .tells{margin-top:14px;border-radius:16px;padding:20px 22px;border:1px solid var(--line)}
+  .tells.isfake{background:linear-gradient(180deg,#2d131a,#161b26);border-color:var(--accent)}
+  .tells.isreal{background:linear-gradient(180deg,#0f2e21,#161b26);border-color:var(--ok)}
+  .verdict{font-size:21px;font-weight:800;margin-bottom:12px}
+  .tells.isfake .verdict{color:var(--accent)}
+  .tells.isreal .verdict{color:var(--ok)}
+  .tells ul{margin:0;padding-left:22px}
+  .tells li{margin-bottom:9px;font-size:16px}
+  .tells li b{color:#fff}
+
+  .flag{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+  .good{outline:3px solid var(--ok);outline-offset:3px;border-radius:6px}
+
+  /* Device mockups */
+  .phone{width:360px;max-width:100%;background:#10151f;border:1px solid var(--line);border-radius:26px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+  .phone .bar{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;margin-bottom:12px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:#2d3850;display:flex;align-items:center;justify-content:center;font-weight:700;color:#dbe2f0;font-size:15px}
+  .bubble{background:#1d2534;border-radius:14px;padding:13px 15px;font-size:16px;margin-top:9px}
+  .bubble .lnk{color:var(--blue);word-break:break-all}
+  .sender{font-weight:700;color:var(--text)}
+
+  .mail{width:560px;max-width:100%;background:#121824;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .mail .hd{padding:16px 18px;border-bottom:1px solid var(--line)}
+  .mail .subj{font-size:18px;font-weight:700;margin-bottom:10px}
+  .mail .from{font-size:15px;color:var(--muted);margin-bottom:3px}
+  .mail .from b{color:var(--text)}
+  .mail .body{padding:18px;font-size:16px}
+  .mail .body p{margin-bottom:12px}
+  .btnfake{display:inline-block;background:#2f6bed;color:#fff;padding:11px 20px;border-radius:8px;font-weight:700}
+
+  .browser{width:580px;max-width:100%;background:#121824;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .browser .chrome{display:flex;align-items:center;gap:9px;padding:11px 13px;background:#0d1119;border-bottom:1px solid var(--line)}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .addr{flex:1;background:#1d2534;border-radius:8px;padding:8px 13px;font-size:14px;color:#dbe2f0;font-family:Consolas,monospace;display:flex;align-items:center;gap:9px}
+  .lock{color:var(--accent);font-size:16px}
+  .page{padding:28px 24px;text-align:center}
+  .page .logo{font-size:24px;font-weight:800;margin-bottom:16px}
+  .page input{display:block;width:100%;margin:9px 0;padding:12px 13px;border-radius:8px;border:1px solid var(--line);background:#0d1119;color:var(--text);font-size:15px}
+  .page .signin{width:100%;background:#17a34a;color:#fff;border:none;padding:12px;border-radius:8px;font-weight:700;margin-top:8px;font-size:16px}
+
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="confetti" class="hidden"></canvas>
+<div class="app">
+
+  <div id="menu">
+    <div class="kicker">The game</div>
+    <h1>Spot the Fake</h1>
+    <p class="sub">Pick any round. Show the item, let the room vote Real or Fake, then reveal the tells. Two of the six are genuinely real, and every one is meant to make you think twice.</p>
+    <div class="grid" id="cards"></div>
+    <div class="legend"><b>Keys:</b> click a card to open &middot; <b>arrow keys</b> move between rounds &middot; <b>Esc</b> back to menu. Vote with the buttons, and the game will mark it.</div>
+  </div>
+
+  <div id="rounds" class="hidden">
+    <div class="rtop">
+      <div><span class="pill" id="rpill">Round</span><div class="title" id="rtitle"></div></div>
+      <div class="nav">
+        <button class="ghost" onclick="go(-1)">&larr; Prev</button>
+        <button class="ghost" onclick="go(1)">Next &rarr;</button>
+        <button class="ghost" onclick="toMenu()">Menu</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage"></div>
+
+    <div class="prompt">
+      <h3>Real or Fake?</h3>
+      <div class="votes">
+        <button class="vote real" id="bReal" onclick="vote('real')">REAL</button>
+        <button class="vote fake" id="bFake" onclick="vote('fake')">FAKE</button>
+      </div>
+      <div class="result hidden" id="result"></div>
+    </div>
+
+    <div class="tells hidden" id="tells"></div>
+  </div>
+
+</div>
+
+<script>
+var ROUNDS = [
+  {
+    key:"sms", title:"The parcel SMS", type:"Text message", verdict:"fake",
+    art:
+      '<div class="phone"><div class="bar"><span class="avatar">BD</span><span class="sender">BlueDart Delivery</span></div>'+
+      '<div class="bubble">Your parcel is on hold at the depot. A customs fee of Rs 25 is pending.</div>'+
+      '<div class="bubble">Pay now to release it: <span class="lnk" data-flag>https://bluedart.in-track.co/parcel</span></div>'+
+      '<div class="bubble" data-flag>Unpaid parcels are returned to sender within 12 hours.</div></div>',
+    head:"This is a scam.",
+    tells:[
+      "<b>Read the real domain.</b> It looks like bluedart, but the actual site is in-track.co. Everything before that (bluedart.in) is just a label to fool you. The https padlock does not make it safe, it only means the connection is encrypted, not that the site is real.",
+      "<b>A tiny fee over a link.</b> 25 rupees by tapping a strange link? The fee is bait to capture your card on the next page.",
+      "<b>A countdown.</b> 12 hours or it is gone. Urgency exists to stop you thinking."
+    ]
+  },
+  {
+    key:"txn", title:"The card alert", type:"Text message", verdict:"real",
+    art:
+      '<div class="phone"><div class="bar"><span class="avatar">SB</span><span class="sender">SafeBank</span></div>'+
+      '<div class="bubble">Rs 2,000 spent on card XX4417 at AMAZON on 28 Dec.</div>'+
+      '<div class="bubble">Not you? Block instantly at <span class="lnk" data-good>safebank.com/block</span> or call 1800-123-4567.</div></div>',
+    head:"This one is real.",
+    tells:[
+      "<b>A link is not automatically a scam.</b> This one goes to safebank.com, the bank's real root domain. That is the test: is the last part of the address the bank's genuine domain, or a lookalike?",
+      "<b>It only informs you.</b> It tells you what happened and how to react. It never asks for your password, PIN or OTP.",
+      "<b>It matches real life.</b> If you did buy something on Amazon, this is exactly the alert you expect. The confusing part is that any money message feels alarming, but alarming is not the same as fake."
+    ]
+  },
+  {
+    key:"email", title:"The 'verify now' email", type:"Email", verdict:"fake",
+    art:
+      '<div class="mail"><div class="hd"><div class="subj">Unusual login detected. Verify your account now</div>'+
+      '<div class="from">From: <b>PayNow Security</b> &lt;no-reply@<span data-flag>paynow.com.account-verify.co</span>&gt;</div>'+
+      '<div class="from">To: Dear Customer</div></div>'+
+      '<div class="body"><p>We noticed a sign-in from a new device. Confirm your identity within <span data-flag>24 hours</span> or your account will be permanently locked.</p>'+
+      '<p><span class="btnfake">Verify Account</span></p>'+
+      '<p style="color:var(--muted);font-size:14px">Button goes to: <span data-flag>paynow.com.account-verify.co/login</span></p></div></div>',
+    head:"This is phishing.",
+    tells:[
+      "<b>The domain trick.</b> It reads paynow.com, but the real site name is the last part before the slash: account-verify.co. The paynow.com in front is just a fake prefix. This is the hardest tell to spot and the most common.",
+      "<b>Dear Customer.</b> Your real provider knows your name. A generic greeting is a warning.",
+      "<b>Threat plus deadline.</b> Verify in 24 hours or lose everything. Fear is the tool."
+    ]
+  },
+  {
+    key:"login", title:"The bank login page", type:"Website", verdict:"fake",
+    art:
+      '<div class="browser"><div class="chrome"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>'+
+      '<span class="addr"><span class="lock" data-flag>&#9888;</span><span data-flag>http://safebank.account-verify.in/login</span></span></div>'+
+      '<div class="page"><div class="logo">&#127974; SafeBank</div>'+
+      '<input placeholder="Customer ID" /><input placeholder="Password" type="password" /><input placeholder="Enter OTP" data-flag />'+
+      '<button class="signin">Sign in securely</button></div></div>',
+    head:"This is a fake login page.",
+    tells:[
+      "<b>The page is perfect, the address is not.</b> The real bank is safebank.com. This is safebank.account-verify.in, a different site just borrowing the name.",
+      "<b>No padlock, plain http.</b> A real bank login is always https with a lock. The warning triangle gives it away.",
+      "<b>It asks for your OTP.</b> No genuine login asks for your OTP next to your password. That is how an account is drained in real time."
+    ]
+  },
+  {
+    key:"otp", title:"The payment OTP", type:"Text message", verdict:"real",
+    art:
+      '<div class="phone"><div class="bar"><span class="avatar">SB</span><span class="sender">SafeBank</span></div>'+
+      '<div class="bubble">4821 is your OTP for a payment of Rs 1,299 to SWIGGY. Valid for 10 minutes.</div>'+
+      '<div class="bubble" data-good>SafeBank will never call or message you to ask for this OTP.</div></div>',
+    head:"This one is real.",
+    tells:[
+      "<b>You triggered it.</b> If you just placed a Swiggy order, an OTP for exactly that amount is normal and expected.",
+      "<b>No link, nothing to tap.</b> It gives you a code to type into the app you are already using, not a link to click.",
+      "<b>It warns you.</b> It tells you the bank will never ask for this code. The danger is never the OTP message itself, it is a person on a call asking you to read it out. If nobody is asking, you are fine."
+    ]
+  },
+  {
+    key:"collect", title:"The UPI request", type:"UPI notification", verdict:"fake",
+    art:
+      '<div class="phone"><div class="bar"><span class="avatar">UP</span><span class="sender">SafeBank UPI</span></div>'+
+      '<div class="bubble"><b>priya.sharma@oksbi</b> has sent you a <b>collect request</b>.</div>'+
+      '<div class="bubble" data-flag>Approve to receive Rs 5,000. Enter your UPI PIN to complete.</div></div>',
+    head:"This is a scam, and a clever one.",
+    tells:[
+      "<b>A collect request takes money, it does not give it.</b> If you approve this and enter your PIN, you PAY 5,000 rupees, you do not receive it. The word 'receive' is the lie.",
+      "<b>You never enter a PIN to get money.</b> Receiving money on UPI needs nothing from you. A PIN is only ever for paying. So any 'enter your PIN to receive' is a trap.",
+      "<b>The setup.</b> Scammers send these after promising a refund, a prize, or a sale payment, so you approve on autopilot. Always read whether it says you are paying or receiving."
+    ]
+  }
+];
+
+var idx = 0, answered = false;
+
+function cardHTML(r, i){
+  return '<button class="card" onclick="openRound('+i+')"><div class="n">Round '+(i+1)+' &middot; '+r.type+'</div>'+
+         '<div class="t">'+r.title+'</div><div class="d">Click to present</div></button>';
+}
+document.getElementById("cards").innerHTML = ROUNDS.map(cardHTML).join("");
+
+function render(){
+  var r = ROUNDS[idx];
+  answered = false;
+  document.getElementById("rpill").textContent = "Round "+(idx+1)+" of "+ROUNDS.length+" \u00b7 "+r.type;
+  document.getElementById("rtitle").textContent = r.title;
+  document.getElementById("stage").innerHTML = r.art;
+  var t = document.getElementById("tells");
+  t.className = "tells hidden " + (r.verdict==="fake"?"isfake":"isreal");
+  t.innerHTML = '<div class="verdict">'+r.head+'</div><ul>'+r.tells.map(function(x){return "<li>"+x+"</li>";}).join("")+'</ul>';
+  var res = document.getElementById("result"); res.className = "result hidden"; res.textContent = "";
+  var bR = document.getElementById("bReal"), bF = document.getElementById("bFake");
+  bR.disabled = false; bF.disabled = false; bR.classList.remove("picked"); bF.classList.remove("picked");
+}
+
+function openRound(i){ idx=i; document.getElementById("menu").classList.add("hidden"); document.getElementById("rounds").classList.remove("hidden"); render(); window.scrollTo(0,0); }
+function toMenu(){ document.getElementById("rounds").classList.add("hidden"); document.getElementById("menu").classList.remove("hidden"); }
+function go(d){ idx=(idx+d+ROUNDS.length)%ROUNDS.length; render(); window.scrollTo(0,0); }
+
+function vote(choice){
+  if(answered) return;
+  answered = true;
+  var r = ROUNDS[idx];
+  var correct = (choice === r.verdict);
+  document.getElementById(choice==="real"?"bReal":"bFake").classList.add("picked");
+  document.getElementById("bReal").disabled = true;
+  document.getElementById("bFake").disabled = true;
+  var res = document.getElementById("result");
+  res.className = "result " + (correct ? "right" : "wrong");
+  res.textContent = correct ? "Correct! It is " + r.verdict.toUpperCase() + "." : "Not quite. It is actually " + r.verdict.toUpperCase() + ".";
+  // reveal tells + highlight
+  document.getElementById("tells").classList.remove("hidden");
+  document.querySelectorAll('#stage [data-flag]').forEach(function(el){ el.classList.add("flag"); });
+  document.querySelectorAll('#stage [data-good]').forEach(function(el){ el.classList.add("good"); });
+  if(correct) burst();
+}
+
+// ---- lightweight confetti ----
+var cv = document.getElementById("confetti"), ctx = cv.getContext("2d"), parts = [], raf = null;
+function sizeCanvas(){ cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener("resize", sizeCanvas); sizeCanvas();
+function burst(){
+  if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  cv.classList.remove("hidden");
+  var colors = ["#fb5570","#3ee0a0","#7cb0ff","#f5c542","#c792ea"];
+  for(var i=0;i<120;i++){
+    parts.push({ x:innerWidth/2, y:innerHeight*0.35, vx:(Math.random()-0.5)*11, vy:Math.random()*-11-3,
+      g:0.32, s:6+Math.random()*6, c:colors[i%colors.length], a:1, rot:Math.random()*6, vr:(Math.random()-0.5)*0.4 });
+  }
+  if(!raf) raf = requestAnimationFrame(tick);
+}
+function tick(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(var i=parts.length-1;i>=0;i--){
+    var p=parts[i]; p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.a-=0.009;
+    if(p.a<=0||p.y>cv.height+40){ parts.splice(i,1); continue; }
+    ctx.save(); ctx.globalAlpha=Math.max(0,p.a); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.fillStyle=p.c; ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6); ctx.restore();
+  }
+  if(parts.length){ raf=requestAnimationFrame(tick); } else { raf=null; cv.classList.add("hidden"); }
+}
+
+document.addEventListener("keydown", function(e){
+  if(document.getElementById("rounds").classList.contains("hidden")) return;
+  if(e.key==="Escape") toMenu();
+  else if(e.key==="ArrowRight") go(1);
+  else if(e.key==="ArrowLeft") go(-1);
+});
+</script>
+</body>
+</html>
